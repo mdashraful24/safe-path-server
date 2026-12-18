@@ -55,11 +55,11 @@ export const authValidation = {
 
 	googleLogin: z
 		.object({
-			idToken: z
-				.string("Google ID token is required.")
+			accessToken: z
+				.string("Google access token is required.")
 				.trim()
-				.min(1, "Google ID token is required.")
-				.max(10000, "Google ID token is too long."),
+				.min(1, "Google access token is required.")
+				.max(10000, "Google access token is too long."),
 		})
 		.strict(),
 

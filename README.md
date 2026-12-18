@@ -107,8 +107,8 @@ Never commit `.env` or real credentials. Key variables:
 | Seed       | `SEED_ON_START`, `SEED_USER_*`, `SEED_ADMIN_*`, `SEED_SUPER_ADMIN_*`                                       |
 
 For Google sign-in, set `GOOGLE_CLIENT_ID` to the same Web Client ID used by the
-frontend. The API verifies Google ID tokens against this audience; no client
-secret is required.
+frontend. The API verifies Google access tokens against this audience and
+retrieves the user's profile from Google; no client secret is required.
 
 ### 4. Start PostgreSQL and Redis
 
@@ -254,11 +254,11 @@ invalid:
 GET /api/v1/auth/session
 ```
 
-Google sign-in accepts a Google ID token from the frontend:
+Google sign-in accepts a Google access token from the frontend:
 
 ```text
 POST /api/v1/auth/google
-{ "idToken": "<google-id-token>" }
+{ "accessToken": "<google-access-token>" }
 ```
 
 Google sign-in is available only for normal user accounts. Admin and super

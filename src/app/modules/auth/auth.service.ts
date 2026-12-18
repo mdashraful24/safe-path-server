@@ -1,5 +1,4 @@
 import { randomInt } from "node:crypto";
-import type { TokenPayload } from "google-auth-library";
 import httpStatus from "http-status";
 import { Prisma } from "../../../../generated/prisma/client";
 import {
@@ -324,27 +323,56 @@ const googleLogin = async (payload: IGoogleLoginPayload) => {
 		);
 	}
 
-	let tokenPayload: TokenPayload | undefined;
+	let tokenInfo: Awaited<ReturnType<typeof googleClient.getTokenInfo>>;
+	let profile: {
+		sub?: string;
+		email?: string;
+		email_verified?: boolean;
+		name?: string;
+	};
 
 	try {
-		const ticket = await googleClient.verifyIdToken({
-			idToken: payload.idToken,
-			audience: config.google_client_id,
-		});
-
-		tokenPayload = ticket.getPayload();
-	} catch (error) {
-		logger.warn("Google ID token verification failed:", error);
+		tokenInfo = await googleClient.getTokenInfo(payload.accessToken);
+	} catch {
+		logger.warn("Google access token verification failed.");
 
 		throw new AppError(
 			httpStatus.UNAUTHORIZED,
-			"Invalid or expired Google ID token.",
+			"Invalid or expired Google access token.",
 		);
 	}
 
-	const googleId = tokenPayload?.sub;
-	const email = tokenPayload?.email?.trim().toLowerCase();
-	const emailVerified = tokenPayload?.email_verified;
+	if (tokenInfo.aud !== config.google_client_id) {
+		throw new AppError(
+			httpStatus.UNAUTHORIZED,
+			"Google access token was issued for a different client.",
+		);
+	}
+
+	try {
+		profile = (
+			await googleClient.request<{
+				sub?: string;
+				email?: string;
+				email_verified?: boolean;
+				name?: string;
+			}>({
+				url: "https://openidconnect.googleapis.com/v1/userinfo",
+				headers: { Authorization: `Bearer ${payload.accessToken}` },
+			})
+		).data;
+	} catch {
+		logger.warn("Google user profile request failed.");
+
+		throw new AppError(
+			httpStatus.UNAUTHORIZED,
+			"Unable to retrieve Google account information.",
+		);
+	}
+
+	const googleId = profile.sub || tokenInfo.user_id || tokenInfo.sub;
+	const email = profile.email?.trim().toLowerCase();
+	const emailVerified = profile.email_verified;
 
 	if (!googleId || !email) {
 		throw new AppError(
@@ -360,8 +388,7 @@ const googleLogin = async (payload: IGoogleLoginPayload) => {
 		);
 	}
 
-	const name =
-		tokenPayload?.name?.trim() || email.split("@")[0] || "SafePath User";
+	const name = profile.name?.trim() || email.split("@")[0] || "SafePath User";
 
 	let user = await prisma.user.findUnique({ where: { googleId } });
 

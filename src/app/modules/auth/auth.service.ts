@@ -8,7 +8,11 @@ import {
 	UserStatus,
 } from "../../../../generated/prisma/enums";
 import config from "../../config";
-import { googleClient, isGoogleAuthConfigured } from "../../lib/googleAuth";
+import {
+	createUserGoogleClient,
+	googleClient,
+	isGoogleAuthConfigured,
+} from "../../lib/googleAuth";
 import { prisma } from "../../lib/prisma";
 import { redisClient } from "../../lib/redis";
 import logger from "../../logger";
@@ -351,14 +355,13 @@ const googleLogin = async (payload: IGoogleLoginPayload) => {
 
 	try {
 		profile = (
-			await googleClient.request<{
+			await createUserGoogleClient(payload.accessToken).request<{
 				sub?: string;
 				email?: string;
 				email_verified?: boolean;
 				name?: string;
 			}>({
 				url: "https://openidconnect.googleapis.com/v1/userinfo",
-				headers: { Authorization: `Bearer ${payload.accessToken}` },
 			})
 		).data;
 	} catch {

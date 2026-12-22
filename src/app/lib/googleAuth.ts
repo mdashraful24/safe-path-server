@@ -7,4 +7,14 @@ const googleClient = new OAuth2Client({
 	client_id: config.google_client_id,
 });
 
+export const createUserGoogleClient = (accessToken: string) => {
+	const client = new OAuth2Client({
+		client_id: config.google_client_id,
+	});
+
+	client.setCredentials({ access_token: accessToken });
+
+	return client;
+};
+
 export { googleClient };

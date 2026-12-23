@@ -173,12 +173,63 @@ const listMyIncidents = async (
 ) => {
 	const { page, limit, skip } = getPagination(query.page, query.limit);
 	const where = { ...buildIncidentWhere(query), reporterId };
+	const orderBy = buildIncidentOrderBy(query, "createdAt");
+
+	if (query.pendingFirst && !query.status) {
+		const pendingWhere = { ...where, status: IncidentStatus.PENDING };
+		const otherWhere = {
+			...where,
+			status: { not: IncidentStatus.PENDING },
+		};
+
+		const [pendingCount, otherCount] = await Promise.all([
+			prisma.incident.count({ where: pendingWhere }),
+			prisma.incident.count({ where: otherWhere }),
+		]);
+
+		const pendingTake = Math.max(0, Math.min(limit, pendingCount - skip));
+		const otherSkip = Math.max(0, skip - pendingCount);
+		const otherTake = Math.max(0, limit - pendingTake);
+
+		const [pending, other] = await Promise.all([
+			pendingTake > 0
+				? prisma.incident.findMany({
+						where: pendingWhere,
+						select: ownIncidentSelect,
+						orderBy,
+						skip,
+						take: pendingTake,
+					})
+				: Promise.resolve([]),
+			otherTake > 0
+				? prisma.incident.findMany({
+						where: otherWhere,
+						select: ownIncidentSelect,
+						orderBy,
+						skip: otherSkip,
+						take: otherTake,
+					})
+				: Promise.resolve([]),
+		]);
+
+		const totalIncidents = pendingCount + otherCount;
+
+		return {
+			data: [...pending, ...other],
+			meta: {
+				page,
+				limit,
+				total: totalIncidents,
+				totalPages: Math.ceil(totalIncidents / limit),
+			},
+		};
+	}
 
 	const [incidents, totalIncidents] = await Promise.all([
 		prisma.incident.findMany({
 			where,
 			select: ownIncidentSelect,
-			orderBy: buildIncidentOrderBy(query, "createdAt"),
+			orderBy,
 			skip,
 			take: limit,
 		}),

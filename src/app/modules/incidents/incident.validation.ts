@@ -115,6 +115,7 @@ const listQuerySchema = z
 		searchTerm: optionalText(100),
 		sortBy: z.enum(incidentSortFields).optional(),
 		sortOrder: z.enum(["asc", "desc"]).optional(),
+		pendingFirst: z.coerce.boolean().optional(),
 	})
 	.strict();
 

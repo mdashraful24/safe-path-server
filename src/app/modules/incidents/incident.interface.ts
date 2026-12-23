@@ -52,4 +52,5 @@ export interface IIncidentListQuery {
 	searchTerm?: string;
 	sortBy?: IncidentSortField;
 	sortOrder?: "asc" | "desc";
+	pendingFirst?: boolean;
 }
